@@ -41,14 +41,20 @@ you can see whether you are beating last run. A `Cycle 2` badge appears in the h
 
 ## Changing an exercise
 
-Tap any row in the exercise list to get **Log this exercise** / **Replace exercise…** /
-**Reset to program**.
+**Tap** any row in the exercise list to go straight into logging it.
+**Hold** a row for about half a second (or right-click on desktop) to open the
+options: **Log this exercise** / **Replace exercise…** / **Reset to program**.
+
+A one-time tip appears the first time you open an exercise list. Rows that are
+already swapped show a small **⋯** button, so you always have a visible way back.
 
 - A swap takes effect **from the week you make it onward**. Earlier weeks keep exactly
   what you did — nothing in the past is rewritten.
 - The slot keeps its sets, rep range, RIR and rest; only the exercise name changes.
 - Swapped rows show a `swapped` chip. Logs are stored under the exercise you actually
   did, so switching back later restores the original history.
+- Swapping to an exercise **already in that workout** is blocked — the picker greys it
+  out as "already in this workout".
 - Swaps apply to the current cycle only; a new cycle starts from the program as written.
 - **Reset to program** returns to the original from the current week onward.
 

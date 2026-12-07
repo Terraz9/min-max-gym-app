@@ -57,6 +57,20 @@
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
   }
 
+  /* one-time discovery tip for the long-press menu */
+  const TIP_KEY = "minmax.tip.hold";
+  function hasSeenTip() {
+    try { return localStorage.getItem(TIP_KEY) === "1"; } catch (e) { return true; }
+  }
+  function markTipSeen() {
+    try {
+      if (localStorage.getItem(TIP_KEY) === "1") return;
+      localStorage.setItem(TIP_KEY, "1");
+    } catch (e) {}
+    const t = $("dl-tip");
+    if (t) t.style.display = "none";
+  }
+
   /* log key: cycle|week|day|exerciseName|setIndex -- name-based so reordering is safe */
   function key(w, d, name, i, cyc) {
     const c = cyc == null ? state.cycle : cyc;
@@ -313,12 +327,22 @@
     $("dl-title").textContent = day;
     $("dl-week").textContent = "Week " + w + " ▾";
 
+    // one-time tip, remembered on the device
+    const tip = $("dl-tip");
+    if (hasSeenTip()) {
+      tip.style.display = "none";
+    } else {
+      tip.style.display = "";
+      tip.textContent = "Tip: hold an exercise to swap it";
+    }
+
     let doneSets = 0, totalSets = 0, doneEx = 0;
     exs.forEach((ex) => {
       const n = setCount(ex);
+      const nm = resolveName(day, ex.name, w);
       totalSets += n;
       for (let s = 0; s < n; s++) {
-        const v = getSet(w, day, ex.name, s);
+        const v = getSet(w, day, nm, s);
         if (v && v.done) doneSets++;
       }
       if (exerciseDone(w, day, ex)) doneEx++;
@@ -351,13 +375,79 @@
       const sub = el("div", "dl-sub");
       sub.textContent = [meta, rir].filter(Boolean).join("  ·  ");
       main.appendChild(sub);
-      const chev = el("div", "chev", "›");
 
       row.appendChild(tick);
       row.appendChild(main);
-      row.appendChild(chev);
-      row.addEventListener("click", () => openExerciseMenu(day, ex, w));
+
+      if (swapped) {
+        const more = el("button", "row-more", "⋯");
+        more.setAttribute("aria-label", "Options for " + shown);
+        more.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          openExerciseMenu(day, ex, w);
+        });
+        row.appendChild(more);
+      } else {
+        row.appendChild(el("div", "chev", "›"));
+      }
+
+      attachRowGestures(row, () => openWorkout(day, ex.name), () => openExerciseMenu(day, ex, w));
       list.appendChild(row);
+    });
+  }
+
+  /* Tap = log the exercise. Long-press = open the menu.
+     A small movement cancels the long-press so scrolling never opens menus. */
+  const LONG_PRESS_MS = 450;
+  const MOVE_TOLERANCE = 12;
+
+  function attachRowGestures(row, onTap, onHold) {
+    let timer = null;
+    let startX = 0, startY = 0;
+    let fired = false;
+
+    const cancel = () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+    };
+
+    row.addEventListener("pointerdown", (ev) => {
+      if (ev.button != null && ev.button !== 0) return;
+      fired = false;
+      startX = ev.clientX;
+      startY = ev.clientY;
+      cancel();
+      timer = setTimeout(() => {
+        timer = null;
+        fired = true;
+        markTipSeen();
+        buzz(18);
+        onHold();
+      }, LONG_PRESS_MS);
+    });
+
+    row.addEventListener("pointermove", (ev) => {
+      if (!timer) return;
+      const dx = Math.abs(ev.clientX - startX);
+      const dy = Math.abs(ev.clientY - startY);
+      if (dx > MOVE_TOLERANCE || dy > MOVE_TOLERANCE) cancel();
+    });
+
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => {
+      row.addEventListener(ev, cancel);
+    });
+
+    row.addEventListener("click", () => {
+      if (fired) { fired = false; return; }
+      markTipSeen();
+      onTap();
+    });
+
+    row.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      cancel();
+      fired = true;
+      markTipSeen();
+      onHold();
     });
   }
 
@@ -402,9 +492,18 @@
 
   function openSwapPicker(day, ex, w) {
     const current = resolveName(day, ex.name, w);
-    // all distinct program exercises, excluding the slot's own name
+    // exercises already present in this day (slots other than this one)
+    const taken = {};
+    exercisesFor(w, day).forEach((other) => {
+      if (other.name === ex.name) return;
+      taken[resolveName(day, other.name, w)] = true;
+    });
+
+    // all distinct program exercises, excluding this slot's own name
     const names = [];
-    Object.keys(D.meta).forEach((n) => { if (n !== ex.name && names.indexOf(n) < 0) names.push(n); });
+    Object.keys(D.meta).forEach((n) => {
+      if (n !== ex.name && names.indexOf(n) < 0) names.push(n);
+    });
     names.sort((a, b) => a.localeCompare(b));
 
     const overlay = el("div", "sheet-overlay");
@@ -417,13 +516,20 @@
 
     const scroll = el("div", "swap-list");
     names.forEach((n) => {
-      const b = el("button", "swap-item" + (n === current ? " active" : ""), n);
-      b.addEventListener("click", () => {
-        addSwap(day, ex.name, n, w);
-        overlay.remove();
-        renderDayList();
-        toast("Swapped to " + n);
-      });
+      const isTaken = !!taken[n] && n !== current;
+      const b = el("button",
+        "swap-item" + (n === current ? " active" : "") + (isTaken ? " taken" : ""), n);
+      if (isTaken) {
+        const tag = el("span", "taken-tag", "already in this workout");
+        b.appendChild(tag);
+      } else if (n !== current) {
+        b.addEventListener("click", () => {
+          addSwap(day, ex.name, n, w);
+          overlay.remove();
+          renderDayList();
+          toast("Swapped to " + n);
+        });
+      }
       scroll.appendChild(b);
     });
     sheet.appendChild(scroll);
