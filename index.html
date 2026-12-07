@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0e1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Min-Max 4x</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- ================= HOME ================= -->
+<section id="screen-home" class="screen active">
+  <div class="topbar">
+    <h1>Min-Max 4x <span class="sub" id="home-sub">Week 1</span></h1>
+    <span class="cycle-badge" id="cycle-badge" style="display:none"></span>
+    <button class="icon-btn" id="btn-export" title="Export">⇩</button>
+  </div>
+  <div class="wrap">
+    <div class="week-pick">
+      <button class="icon-btn" id="week-prev">‹</button>
+      <button class="week-center" id="week-open">
+        <div class="lbl">Week</div>
+        <div class="val"><span id="week-label">1</span> <span class="tag" id="week-tag"></span></div>
+      </button>
+      <button class="icon-btn" id="week-next">›</button>
+    </div>
+    <div id="day-list"></div>
+    <div class="home-foot">
+      <button id="btn-settings">Settings</button>
+      <button id="btn-summary">This week</button>
+    </div>
+    <button id="btn-finish-cycle" class="finish-cycle">Finish cycle 1 → start cycle 2</button>
+  </div>
+</section>
+
+<!-- ================= DAY LIST ================= -->
+<section id="screen-daylist" class="screen">
+  <div class="topbar">
+    <button class="icon-btn" id="dl-back">‹</button>
+    <h1 id="dl-title">Upper</h1>
+    <button class="week-btn" id="dl-week">Week 1 ▾</button>
+    <span class="sub" id="dl-count"></span>
+  </div>
+  <div id="dl-list" class="dl-list"></div>
+</section>
+
+<!-- ================= WORKOUT ================= -->
+<section id="screen-workout" class="screen">
+  <div class="topbar">
+    <button class="icon-btn" id="wo-back">‹</button>
+    <h1 id="wo-title">Upper</h1>
+    <span class="sub" id="wo-count"></span>
+  </div>
+  <div class="progress-bar"><i id="wo-progress" style="width:0%"></i></div>
+  <div class="ex-head">
+    <div class="ex-name" id="ex-name"></div>
+    <div class="ex-meta">
+      <span id="ex-targets"></span>
+      <button class="info-btn" id="btn-info">i</button>
+    </div>
+  </div>
+  <div class="notes" id="ex-notes"></div>
+  <div class="ex-dots" id="ex-dots"></div>
+  <div class="sets" id="set-list"></div>
+  <div class="nav-row">
+    <button id="ex-prev">‹ Prev</button>
+    <button class="primary" id="ex-next">Next ›</button>
+  </div>
+</section>
+
+<!-- ================= SUMMARY ================= -->
+<section id="screen-summary" class="screen">
+  <div class="topbar">
+    <button class="icon-btn" id="sum-back">‹</button>
+    <h1>Week <span id="sum-week"></span></h1>
+    <button class="icon-btn" id="sum-export">⇩</button>
+  </div>
+  <div class="wrap">
+    <div class="big-stats">
+      <div class="big-stat"><div class="num" id="sum-sets">0</div><div class="cap">Sets</div></div>
+      <div class="big-stat"><div class="num" id="sum-vol">0</div><div class="cap">Volume kg</div></div>
+    </div>
+    <div id="sum-days"></div>
+  </div>
+</section>
+
+<div id="toast"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
