@@ -317,6 +317,7 @@
     dayCtx.week = state.week;
     show("screen-daylist");
     renderDayList();
+    pushHistory("screen", null);
   }
 
   function renderDayList() {
@@ -352,34 +353,57 @@
     const list = $("dl-list");
     list.innerHTML = "";
     exs.forEach((ex) => {
-      const isDone = exerciseDone(w, day, ex);
+      const nm0 = resolveName(day, ex.name, w);
       const n = setCount(ex);
+      let isDone = true;
+      for (let s = 0; s < n; s++) {
+        const v = getSet(w, day, nm0, s);
+        if (!v || !v.done) { isDone = false; break; }
+      }
       const rir = (ex.rir1 && ex.rir1 !== "N/A")
         ? "RIR " + ex.rir1 + (ex.rir2 && ex.rir2 !== "N/A" ? " / " + ex.rir2 : "")
         : "";
-      const shown = resolveName(day, ex.name, w);
-      const swapped = shown !== ex.name;
+      const shown = nm0;
       const kind = (D.meta[shown] || D.meta[ex.name] || {}).kind;
       const repsTxt = kind === "timed" ? "time" : (ex.reps || "");
       const meta = (kind === "timed" ? "" : n + " × " + repsTxt) + (kind === "timed" ? "timed" : "");
 
-      const row = el("button", "dl-row" + (isDone ? " done" : ""));
-      const tick = el("div", "dl-tick", isDone ? "✓" : "");
+      const row = el("div", "dl-row" + (isDone ? " done" : ""));
+
+      const tick = el("button", "dl-tick" + (isDone ? " on" : ""), isDone ? "✓" : "");
+      tick.setAttribute("aria-label", (isDone ? "Uncheck " : "Check off ") + shown);
+      tick.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const mark = !isDone;
+        for (let s = 0; s < n; s++) {
+          const rec = getSet(w, day, nm0, s) || {};
+          rec.done = mark;
+          putSet(w, day, nm0, s, rec);
+        }
+        if (mark && n > 1) {
+          // fill set 2 from set 1 when nothing was entered yet
+          const a = getSet(w, day, nm0, 0) || {};
+          const b = getSet(w, day, nm0, 1) || {};
+          if (b.w == null && b.reps == null && b.secs == null) {
+            putSet(w, day, nm0, 1, { w: a.w, reps: a.reps, secs: a.secs, done: true });
+          }
+        }
+        buzz(12);
+        renderDayList();
+      });
+
       const main = el("div", "dl-main");
-      const nameEl = el("div", "dl-name", shown);
-      main.appendChild(nameEl);
-      if (swapped) {
-        const chip = el("span", "swap-chip", "swapped");
-        nameEl.appendChild(chip);
-      }
+      main.appendChild(el("div", "dl-name", shown));
       const sub = el("div", "dl-sub");
-      sub.textContent = [meta, rir].filter(Boolean).join("  ·  ");
+      const logistics = [];
+      if (ex.rest && ex.rest !== "N/A") logistics.push("rest " + ex.rest);
+      sub.textContent = [meta, rir].filter(Boolean).join("  ·  ") + (logistics.length ? "  ·  " + logistics[0] : "");
       main.appendChild(sub);
 
       row.appendChild(tick);
       row.appendChild(main);
 
-      if (swapped) {
+      if (shown !== ex.name) {
         const more = el("button", "row-more", "⋯");
         more.setAttribute("aria-label", "Options for " + shown);
         more.addEventListener("click", (ev) => {
@@ -451,6 +475,27 @@
     });
   }
 
+  /* ---------------- technique reference ---------------- */
+  function openTechNote(techKey) {
+    const note = (D.techNotes || {})[techKey];
+    if (!note) return;
+    const overlay = el("div", "sheet-overlay");
+    const sheet = el("div", "sheet");
+    sheet.appendChild(el("div", "sheet-title", note.title));
+    sheet.appendChild(el("div", "tech-body", note.body));
+
+    const close = el("button", "sheet-btn", "Got it");
+    close.addEventListener("click", () => { overlay.remove(); closeHistory(); });
+    sheet.appendChild(close);
+
+    overlay.appendChild(sheet);
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) { overlay.remove(); closeHistory(); }
+    });
+    document.body.appendChild(overlay);
+    pushHistory("sheet", () => overlay.remove());
+  }
+
   /* ---------------- exercise menu (open / replace / reset) ---------------- */
   function openExerciseMenu(day, ex, w) {
     const shown = resolveName(day, ex.name, w);
@@ -484,10 +529,13 @@
       }, "danger");
     }
 
-    mk("Cancel", () => overlay.remove());
+    mk("Cancel", () => { overlay.remove(); closeHistory(); });
     overlay.appendChild(sheet);
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) { overlay.remove(); closeHistory(); }
+    });
     document.body.appendChild(overlay);
+    pushHistory("sheet", () => overlay.remove());
   }
 
   function openSwapPicker(day, ex, w) {
@@ -499,12 +547,9 @@
       taken[resolveName(day, other.name, w)] = true;
     });
 
-    // all distinct program exercises, excluding this slot's own name
-    const names = [];
-    Object.keys(D.meta).forEach((n) => {
-      if (n !== ex.name && names.indexOf(n) < 0) names.push(n);
-    });
-    names.sort((a, b) => a.localeCompare(b));
+    const pool = (D.catalogue && D.catalogue.length) ? D.catalogue.slice()
+      : Object.keys(D.meta);
+    const names = pool.filter((n) => n !== ex.name).sort((a, b) => a.localeCompare(b));
 
     const overlay = el("div", "sheet-overlay");
     const sheet = el("div", "sheet sheet-tall");
@@ -514,36 +559,65 @@
       "Applies from week " + w + " onward. Earlier weeks keep what you did.");
     sheet.appendChild(hint);
 
+    const search = document.createElement("input");
+    search.type = "search";
+    search.className = "swap-search";
+    search.placeholder = "Filter exercises (" + names.length + ")";
+    search.setAttribute("autocomplete", "off");
+    sheet.appendChild(search);
+
     const scroll = el("div", "swap-list");
-    names.forEach((n) => {
-      const isTaken = !!taken[n] && n !== current;
-      const b = el("button",
-        "swap-item" + (n === current ? " active" : "") + (isTaken ? " taken" : ""), n);
-      if (isTaken) {
-        const tag = el("span", "taken-tag", "already in this workout");
-        b.appendChild(tag);
-      } else if (n !== current) {
-        b.addEventListener("click", () => {
-          addSwap(day, ex.name, n, w);
-          overlay.remove();
-          renderDayList();
-          toast("Swapped to " + n);
-        });
-      }
-      scroll.appendChild(b);
-    });
     sheet.appendChild(scroll);
 
+    function renderItems(q) {
+      scroll.innerHTML = "";
+      const needle = (q || "").trim().toLowerCase();
+      let shownCount = 0;
+      names.forEach((n) => {
+        if (needle && n.toLowerCase().indexOf(needle) < 0) return;
+        shownCount++;
+        const isTaken = !!taken[n] && n !== current;
+        const isCurrent = n === current;
+        const b = el("button",
+          "swap-item" + (isCurrent ? " active" : "") + (isTaken ? " taken" : ""), n);
+        if (isTaken) {
+          b.appendChild(el("span", "taken-tag", "already in this workout"));
+        } else if (isCurrent) {
+          b.appendChild(el("span", "taken-tag current-tag", "current"));
+        } else {
+          b.addEventListener("click", () => {
+            addSwap(day, ex.name, n, w);
+            overlay.remove();
+            closeHistory();
+            renderDayList();
+            toast("Swapped to " + n);
+          });
+        }
+        scroll.appendChild(b);
+      });
+      if (!shownCount) {
+        scroll.appendChild(el("div", "swap-empty", "No exercises match"));
+      }
+    }
+    renderItems("");
+    search.addEventListener("input", () => renderItems(search.value));
+
     const cancel = el("button", "sheet-btn", "Cancel");
-    cancel.addEventListener("click", () => overlay.remove());
+    cancel.addEventListener("click", () => { overlay.remove(); closeHistory(); });
     sheet.appendChild(cancel);
 
     overlay.appendChild(sheet);
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) { overlay.remove(); closeHistory(); }
+    });
     document.body.appendChild(overlay);
+    pushHistory("sheet", () => overlay.remove());
+    if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+      setTimeout(() => { try { search.focus(); } catch (e) {} }, 50);
+    }
   }
 
-  $("dl-back").addEventListener("click", () => { show("screen-home"); renderHome(); });
+  $("dl-back").addEventListener("click", () => { show("screen-home"); renderHome(); closeHistory(); });
   $("dl-week").addEventListener("click", openWeekPicker);
 
   /* ---------------- week picker ---------------- */
@@ -603,12 +677,15 @@
     sheet.appendChild(grid);
 
     const close = el("button", "sheet-btn", "Cancel");
-    close.addEventListener("click", () => overlay.remove());
+    close.addEventListener("click", () => { overlay.remove(); closeHistory(); });
     sheet.appendChild(close);
 
     overlay.appendChild(sheet);
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) { overlay.remove(); closeHistory(); }
+    });
     document.body.appendChild(overlay);
+    pushHistory("sheet", () => overlay.remove());
   }
 
   $("week-prev").addEventListener("click", () => {
@@ -646,12 +723,15 @@
     sheet.appendChild(go);
 
     const cancel = el("button", "sheet-btn", "Cancel");
-    cancel.addEventListener("click", () => overlay.remove());
+    cancel.addEventListener("click", () => { overlay.remove(); closeHistory(); });
     sheet.appendChild(cancel);
 
     overlay.appendChild(sheet);
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) { overlay.remove(); closeHistory(); }
+    });
     document.body.appendChild(overlay);
+    pushHistory("sheet", () => overlay.remove());
   }
 
   /* ---------------- workout ---------------- */
@@ -670,6 +750,7 @@
     $("wo-title").textContent = day;
     show("screen-workout");
     renderExercise();
+    pushHistory("screen", null);
   }
 
   function firstUnfinished(exs, w, day) {
@@ -692,6 +773,55 @@
     window.scrollTo(0, 0);
   }
 
+  /* ---------------- back navigation ----------------
+     Android's back gesture pops history. Each screen/sheet pushes one entry on
+     open and consumes it on close, so back walks Workout -> Day list -> Home
+     instead of leaving the app. */
+  const SCREEN_STACK = [];
+  let ignorePop = 0;
+
+  function screenName() {
+    const a = document.querySelector(".screen.active");
+    return a ? a.id : "screen-home";
+  }
+
+  function pushHistory(kind, onBack) {
+    SCREEN_STACK.push({ kind: kind, onBack: onBack });
+    try { history.pushState({ mm: SCREEN_STACK.length }, ""); } catch (e) {}
+  }
+
+  /* Called when the user closes something with an in-app control.
+     Rewind the browser history by one so the stack stays aligned. */
+  function closeHistory() {
+    if (!SCREEN_STACK.length) return;
+    SCREEN_STACK.pop();
+    ignorePop++;
+    try { history.back(); } catch (e) { ignorePop--; }
+  }
+
+  /* Called by popstate: the browser already moved back one entry. */
+  function handlePop() {
+    if (ignorePop > 0) { ignorePop--; return; }
+    if (!SCREEN_STACK.length) return; // nothing of ours left; let the app exit
+    const entry = SCREEN_STACK.pop();
+    if (entry.kind === "sheet") {
+      try { entry.onBack && entry.onBack(); } catch (e) {}
+      return;
+    }
+    const s = screenName();
+    if (s === "screen-workout") {
+      show("screen-daylist");
+      dayCtx.day = cur.day;
+      dayCtx.week = cur.week;
+      renderDayList();
+    } else if (s === "screen-daylist" || s === "screen-summary") {
+      show("screen-home");
+      renderHome();
+    }
+  }
+
+  window.addEventListener("popstate", handlePop);
+
   function renderExercise() {
     const ex = cur.exs[cur.idx];
     if (!ex) return;
@@ -701,30 +831,42 @@
     const mk = meta(shown);
 
     $("ex-name").textContent = shown;
-    if (shown !== ex.name) {
-      const chip = el("span", "swap-chip", "swapped from " + ex.name);
-      $("ex-name").appendChild(chip);
-    }
     $("wo-count").textContent = cur.idx + 1 + " / " + cur.exs.length;
 
-    // meta line
+    // meta line: targets on top, logistics below
     const t = [];
     if (ex.reps && ex.reps !== "N/A") t.push(ex.reps + " reps");
     if (mk.kind === "timed") t.push("time");
     if (ex.rir1 && ex.rir1 !== "N/A") t.push("RIR " + ex.rir1 + (ex.rir2 && ex.rir2 !== "N/A" ? " / " + ex.rir2 : ""));
     $("ex-targets").textContent = t.join("  ·  ");
 
-    // notes panel
+    const logistics = [];
+    if (ex.rest && ex.rest !== "N/A") logistics.push("rest " + ex.rest);
+    if (ex.warm && ex.warm !== "N/A") logistics.push("warm-up " + ex.warm + " sets");
+    $("ex-logistics").textContent = logistics.join("  ·  ");
+    $("ex-logistics").style.display = logistics.length ? "" : "none";
+
+    // last-set intensity technique: always visible, tappable for the definition
+    const techBar = $("ex-tech");
+    techBar.innerHTML = "";
+    if (ex.tech && ex.tech !== "N/A") {
+      techBar.style.display = "";
+      techBar.appendChild(el("div", "tech-label", ex.tech));
+      const note = (D.techNotes || {})[ex.tech];
+      if (note) {
+        techBar.appendChild(el("div", "tech-more", "tap for how to do it"));
+        techBar.addEventListener("click", () => openTechNote(ex.tech));
+        techBar.classList.add("tappable");
+      }
+    } else {
+      techBar.style.display = "none";
+    }
+
+    // notes panel (notes only; technique moved out)
     const notes = $("ex-notes");
     notes.innerHTML = "";
-    if (ex.tech && ex.tech !== "N/A") {
-      const c = el("div", "chip tech", ex.tech);
-      c.style.display = "inline-block";
-      c.style.marginBottom = "8px";
-      notes.appendChild(c);
-    }
     if (ex.notes) notes.appendChild(el("div", null, ex.notes));
-    if (!ex.notes && (!ex.tech || ex.tech === "N/A")) notes.appendChild(el("div", null, "No notes."));
+    else notes.appendChild(el("div", null, "No notes."));
     notes.classList.remove("open");
 
     // dots
@@ -937,6 +1079,7 @@
     dayCtx.day = cur.day;
     dayCtx.week = cur.week;
     renderDayList();
+    closeHistory();
   });
   $("btn-info").addEventListener("click", () => {
     $("ex-notes").classList.toggle("open");
@@ -1011,8 +1154,9 @@
     $("sum-sets").textContent = sets;
     $("sum-vol").textContent = Math.round(vol);
     show("screen-summary");
+    pushHistory("screen", null);
   }
-  $("sum-back").addEventListener("click", () => { show("screen-home"); renderHome(); });
+  $("sum-back").addEventListener("click", () => { show("screen-home"); renderHome(); closeHistory(); });
   $("sum-export").addEventListener("click", exportData);
 
   /* ---------------- export ---------------- */
@@ -1092,11 +1236,14 @@
         toast("Copy failed — use download");
       }
     });
-    mk("Cancel", () => overlay.remove());
+    mk("Cancel", () => { overlay.remove(); closeHistory(); });
 
     overlay.appendChild(sheet);
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) { overlay.remove(); closeHistory(); }
+    });
     document.body.appendChild(overlay);
+    pushHistory("sheet", () => overlay.remove());
   }
 
   /* ---------------- settings ---------------- */
@@ -1145,12 +1292,15 @@
 
     const close = el("button", null, "Close");
     close.style.cssText = "display:block;width:100%;padding:15px;font-size:15px;font-weight:600";
-    close.addEventListener("click", () => overlay.remove());
+    close.addEventListener("click", () => { overlay.remove(); closeHistory(); });
     sheet.appendChild(close);
 
     overlay.appendChild(sheet);
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) { overlay.remove(); closeHistory(); }
+    });
     document.body.appendChild(overlay);
+    pushHistory("sheet", () => overlay.remove());
   }
 
   /* ---------------- wake lock ---------------- */
@@ -1166,6 +1316,8 @@
 
   /* ---------------- boot ---------------- */
   renderHome();
+  // base history entry so the first Back from Home exits cleanly
+  try { history.replaceState({ mm: 0 }, ""); } catch (e) {}
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("sw.js").catch(() => {});

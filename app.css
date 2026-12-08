@@ -87,19 +87,49 @@ button:disabled { opacity: .35; }
 .dl-row {
   display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
   background: var(--bg-2); border: 1px solid var(--line);
-  border-radius: 12px; padding: 13px 13px; margin-bottom: 8px;
+  border-radius: 12px; padding: 13px; margin-bottom: 8px;
+  cursor: pointer; -webkit-user-select: none; user-select: none;
 }
 .dl-row.done { border-color: var(--green-dim); background: #12211a; }
 .dl-tick {
-  width: 26px; height: 26px; border-radius: 8px; flex: none;
-  display: grid; place-items: center; font-size: 14px; font-weight: 800;
-  background: var(--bg-3); border: 1px solid var(--line); color: var(--green);
+  width: 44px; height: 44px; flex: none; border-radius: 12px;
+  display: grid; place-items: center; font-size: 18px; font-weight: 800;
+  background: var(--bg-3); border: 1px solid var(--line); color: transparent;
+  padding: 0;
 }
 .dl-row.done .dl-tick { background: var(--green); border-color: var(--green); color: #04120a; }
 .dl-main { flex: 1; min-width: 0; }
 .dl-name { font-size: 14.5px; font-weight: 620; line-height: 1.25; }
 .dl-sub { font-size: 11.5px; color: var(--dim); margin-top: 3px; font-variant-numeric: tabular-nums; }
 .dl-row .chev { color: var(--dim); font-size: 17px; flex: none; }
+
+/* ---------- exercise head extras ---------- */
+.ex-logistics {
+  margin-top: 4px; font-size: 12px; color: #7f8c9b;
+  font-variant-numeric: tabular-nums;
+}
+.ex-tech {
+  margin: 10px 16px 0; padding: 9px 12px;
+  background: #3d2f00; border: 1px solid #6b5200; border-radius: 10px;
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+}
+.ex-tech.tappable { cursor: pointer; }
+.ex-tech.tappable:active { background: #4a3900; }
+.tech-label {
+  font-size: 11px; font-weight: 800; letter-spacing: .6px;
+  text-transform: uppercase; color: #f0c674;
+}
+.tech-more { font-size: 10.5px; color: #a8913f; font-style: italic; }
+.tech-body { font-size: 14px; line-height: 1.55; color: #c9d4de; margin-bottom: 4px; }
+.swap-search {
+  width: 100%; padding: 11px 12px; margin-bottom: 8px; flex: none;
+  font-size: 15px; font-family: inherit; color: var(--text);
+  background: var(--bg-3); border: 1px solid var(--line); border-radius: 10px;
+  -webkit-appearance: none; appearance: none;
+}
+.swap-search::placeholder { color: var(--dim); }
+.swap-empty { padding: 18px 12px; font-size: 13px; color: var(--dim); text-align: center; }
+.taken-tag.current-tag { color: var(--blue); }
 
 .tip-bar {
   margin: 0 12px 2px; padding: 9px 12px;

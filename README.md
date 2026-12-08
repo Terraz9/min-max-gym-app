@@ -20,8 +20,14 @@ The site is static; no build step, no server, no account required.
 ## Using it
 
 - **Home** — pick the week (tap the week number for a full 12-week grid), then tap a workout
-- **Exercise list** — every exercise in that day at a glance, with sets, rep range
-  and RIR targets. Ticked rows are complete. Tap any row to log it.
+- **Exercise list** — every exercise in that day at a glance, with sets, rep range,
+  RIR targets and rest time. Ticked rows are complete. Tap any row to log it.
+- **The tick on the left** marks that exercise's whole set group done (like a todo
+  item). It stays in the list; tap it again to clear.
+- **Technique banner** — on weeks 8–12 the last-set intensity technique shows under
+  the exercise name without opening anything. Tap it for the full definition.
+- **Warm-up and rest** — the program's suggested warm-up sets and rest time appear
+  under the targets on both the list and the workout screen.
 - **Workout** — one exercise at a time. `−` / `+` to adjust weight and reps,
   tap the number to type an exact value. Tick the box when the set is done.
   Set 2 copies Set 1 automatically the moment you tick Set 1.
@@ -29,7 +35,9 @@ The site is static; no build step, no server, no account required.
   the most recent earlier week, with an arrow if you went up or down.
 - **ⓘ** — shows program notes and any special technique for that week.
 - **Swipe** left/right to move between exercises inside a workout.
-- **Back** from an exercise returns to that day's exercise list.
+- **Back** from an exercise returns to that day's exercise list. The phone's back
+  gesture does the same thing: Workout → Exercise list → Home; open sheets close
+  first. Back on Home exits the app normally.
 - **This week** — summary and **Export**.
 
 ## Cycles
@@ -51,8 +59,11 @@ already swapped show a small **⋯** button, so you always have a visible way ba
 - A swap takes effect **from the week you make it onward**. Earlier weeks keep exactly
   what you did — nothing in the past is rewritten.
 - The slot keeps its sets, rep range, RIR and rest; only the exercise name changes.
-- Swapped rows show a `swapped` chip. Logs are stored under the exercise you actually
-  did, so switching back later restores the original history.
+- Swaps are silent in the interface — a swapped row simply shows the new exercise name
+  with a `⋯` button on the row. There is no "swapped" label.
+- 67 exercises are available in the picker, with a filter box.
+- Logs are stored under the exercise you actually did, so switching back later restores
+  the original history.
 - Swapping to an exercise **already in that workout** is blocked — the picker greys it
   out as "already in this workout".
 - Swaps apply to the current cycle only; a new cycle starts from the program as written.
