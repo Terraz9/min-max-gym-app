@@ -1,7 +1,7 @@
 /* Min-Max 4x - offline cache
    Strategy: stale-while-revalidate for app files, network-first for the HTML
    shell so a new version is picked up as soon as the device is online. */
-const VERSION = "minmax-v7";
+const VERSION = "minmax-v8";
 const ASSETS = [
   "./",
   "./index.html",

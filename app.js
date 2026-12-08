@@ -846,9 +846,12 @@
     $("ex-logistics").textContent = logistics.join("  ·  ");
     $("ex-logistics").style.display = logistics.length ? "" : "none";
 
-    // last-set intensity technique: always visible, tappable for the definition
-    const techBar = $("ex-tech");
-    techBar.innerHTML = "";
+    // last-set intensity technique: always visible, tappable for the definition.
+    // The node is rebuilt each render so listeners can never stack up.
+    const oldTech = $("ex-tech");
+    const techBar = el("div", "ex-tech");
+    techBar.id = "ex-tech";
+    oldTech.replaceWith(techBar);
     if (ex.tech && ex.tech !== "N/A") {
       techBar.style.display = "";
       techBar.appendChild(el("div", "tech-label", ex.tech));
