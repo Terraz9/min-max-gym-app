@@ -78,15 +78,6 @@ CSV columns: `Cycle, Week, Day, Exercise, Set, Weight, Reps, Seconds, Failure, D
 
 A JSON backup is also available for restoring later.
 
-## Exercise swaps baked in
-
-- Squat (Your Choice) → **Belt Squat**
-- Machine Chest Press → **Smith Machine Bench Press**
-- Machine Lateral Raise → **High-Cable Lateral Raise**
-
-High-Cable Lateral Raise appears twice per week (Upper and Arms/Delts) and is
-tracked independently in each slot.
-
 ## Input types
 
 - **Loaded** (23 exercises) — weight + reps
